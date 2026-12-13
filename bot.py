@@ -18,6 +18,7 @@ logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("ascends-manager")
 
 intents = discord.Intents.default()
+intents.members = True  # Enable Server Members Intent in the Discord Developer Portal.
 bot = commands.Bot(command_prefix="!", intents=intents)
 
 
@@ -51,6 +52,12 @@ def init_db():
                 recruits INTEGER NOT NULL DEFAULT 0
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS bot_settings (
+                setting_key TEXT PRIMARY KEY,
+                setting_value TEXT NOT NULL
+            )
+        """)
 
 
 def is_admin(interaction: discord.Interaction) -> bool:
@@ -82,6 +89,57 @@ async def on_ready():
     except Exception:
         log.exception("Command sync failed")
     log.info("Logged in as %s", bot.user)
+
+
+@bot.event
+async def on_member_join(member: discord.Member):
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT setting_value FROM bot_settings WHERE setting_key = ?",
+            ("welcome_channel_id",)
+        ).fetchone()
+    if not row:
+        return
+
+    channel = member.guild.get_channel(int(row["setting_value"]))
+    if channel is None:
+        log.warning("Configured welcome channel %s was not found", row["setting_value"])
+        return
+
+    embed = discord.Embed(
+        title="🔥 Welcome to ASCENDS!",
+        description=(
+            f"Yo {member.mention}, welcome to the family! ❤️\n\n"
+            "🎮 Yahan gamers milenge, squads banengi aur full masti hogi.\n"
+            "📜 Server rules check karo aur community ke saath connect ho jao!\n\n"
+            f"**You are member #{member.guild.member_count}.**"
+        ),
+        color=discord.Color.dark_red()
+    )
+    if member.guild.icon:
+        embed.set_thumbnail(url=member.guild.icon.url)
+    embed.set_footer(text="ASCENDS • Gaming Community")
+    try:
+        await channel.send(embed=embed)
+    except discord.Forbidden:
+        log.error("Bot cannot send messages in welcome channel %s", channel.id)
+
+
+@bot.tree.command(name="setwelcome", description="Set the channel for automatic welcome messages")
+@app_commands.describe(channel="Channel jahan welcome message bhejna hai")
+async def setwelcome(interaction: discord.Interaction, channel: discord.TextChannel):
+    if not await admin_only(interaction):
+        return
+    with connect_db() as conn:
+        conn.execute(
+            "INSERT INTO bot_settings (setting_key, setting_value) VALUES (?, ?) "
+            "ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value",
+            ("welcome_channel_id", str(channel.id))
+        )
+    await interaction.response.send_message(
+        f"✅ Welcome channel set ho gaya: {channel.mention}\nAb naye members ko automatic welcome milega.",
+        ephemeral=True
+    )
 
 
 @bot.tree.command(name="verify", description="Verify a new Ascends member and award recruiter points")
