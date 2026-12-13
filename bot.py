@@ -142,6 +142,21 @@ async def setwelcome(interaction: discord.Interaction, channel: discord.TextChan
     )
 
 
+@bot.tree.command(name="disablewelcome", description="Turn off automatic welcome messages")
+async def disablewelcome(interaction: discord.Interaction):
+    if not await admin_only(interaction):
+        return
+    with connect_db() as conn:
+        conn.execute(
+            "DELETE FROM bot_settings WHERE setting_key = ?",
+            ("welcome_channel_id",)
+        )
+    await interaction.response.send_message(
+        "🔕 Automatic welcome messages OFF ho gaye.",
+        ephemeral=True
+    )
+
+
 @bot.tree.command(name="verify", description="Verify a new Ascends member and award recruiter points")
 @app_commands.describe(
     member="Naya Discord member",
