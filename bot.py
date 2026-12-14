@@ -323,7 +323,7 @@ async def leaderboard(interaction: discord.Interaction):
 # ---------------- MUSIC SYSTEM ----------------
 YTDL_SEARCH_OPTIONS = {
     "quiet": True, "no_warnings": True, "skip_download": True,
-    "extract_flat": "in_playlist", "default_search": "ytsearch5", "noplaylist": True,
+    "extract_flat": "in_playlist", "default_search": "ytsearch10", "noplaylist": True,
 }
 YTDL_STREAM_OPTIONS = {
     "quiet": True, "no_warnings": True, "format": "bestaudio/best",
@@ -346,8 +346,11 @@ def search_music_sync(query: str):
     if not entries:
         return None
     best = max(entries, key=lambda item: fuzz.WRatio(query, item.get("title", "")))
-    return {"title": best.get("title") or "Unknown title",
-            "webpage_url": best.get("webpage_url") or best.get("url")}
+    video_url = best.get("webpage_url")
+    if not video_url:
+        video_id = best.get("id") or best.get("url")
+        video_url = f"https://www.youtube.com/watch?v={video_id}" if video_id else None
+    return {"title": best.get("title") or "Unknown title", "webpage_url": video_url}
 
 def stream_info_sync(webpage_url: str):
     with yt_dlp.YoutubeDL(YTDL_STREAM_OPTIONS) as ydl:
@@ -367,6 +370,9 @@ async def start_next_track(guild_id: int):
         return
     track = queue.pop(0)
     try:
+        # Refresh the stream URL when the track starts so queued links do not expire.
+        fresh_track = await asyncio.to_thread(stream_info_sync, track["webpage_url"])
+        track.update(fresh_track)
         source = discord.FFmpegPCMAudio(track["stream_url"], **FFMPEG_OPTIONS)
         source = discord.PCMVolumeTransformer(source, volume=0.5)
         def after_play(error):
