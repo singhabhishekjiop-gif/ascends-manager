@@ -442,8 +442,8 @@ async def music_play(ctx: commands.Context, *, song: str):
             await start_next_track(ctx.guild.id)
     except Exception as exc:
         log.exception("Music search/play failed")
-        detail = str(exc).replace("\\n", " ")[:700]
-        await status.edit(content=f"❌ Could not play that song: {type(exc).__name__}.\\n{detail}\\nCheck the console for the full error. FFmpeg is only one possible cause.")
+        detail = str(exc).replace("\n", " ")[:700]
+        await status.edit(content=f"❌ Could not play that song: {type(exc).__name__}.\n{detail}\nCheck the console for the full error. FFmpeg is only one possible cause.")
 
 @bot.command(name="pause")
 async def music_pause(ctx):
