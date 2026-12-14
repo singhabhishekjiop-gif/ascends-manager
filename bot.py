@@ -177,8 +177,20 @@ async def disablewelcome(interaction: discord.Interaction):
         app_commands.Choice(name="Other", value="Other")
     ],
     app_type=[
+        app_commands.Choice(name="Minecraft", value="Minecraft"),
         app_commands.Choice(name="Free Fire", value="Free Fire"),
         app_commands.Choice(name="BGMI", value="BGMI"),
+        app_commands.Choice(name="PUBG Mobile", value="PUBG Mobile"),
+        app_commands.Choice(name="Roblox", value="Roblox"),
+        app_commands.Choice(name="GTA V", value="GTA V"),
+        app_commands.Choice(name="Valorant", value="Valorant"),
+        app_commands.Choice(name="Fortnite", value="Fortnite"),
+        app_commands.Choice(name="Call of Duty Mobile", value="Call of Duty Mobile"),
+        app_commands.Choice(name="Call of Duty Warzone", value="Call of Duty Warzone"),
+        app_commands.Choice(name="Apex Legends", value="Apex Legends"),
+        app_commands.Choice(name="Clash of Clans", value="Clash of Clans"),
+        app_commands.Choice(name="Clash Royale", value="Clash Royale"),
+        app_commands.Choice(name="Among Us", value="Among Us"),
         app_commands.Choice(name="Other", value="Other")
     ]
 )
