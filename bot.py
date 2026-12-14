@@ -68,7 +68,7 @@ def is_admin(interaction: discord.Interaction) -> bool:
 async def admin_only(interaction: discord.Interaction) -> bool:
     if not is_admin(interaction):
         await interaction.response.send_message(
-            "❌ Sirf server admins ye command use kar sakte hain.", ephemeral=True
+            "❌ Only server administrators can use this command.", ephemeral=True
         )
         return False
     return True
@@ -126,7 +126,7 @@ async def on_member_join(member: discord.Member):
 
 
 @bot.tree.command(name="setwelcome", description="Set the channel for automatic welcome messages")
-@app_commands.describe(channel="Channel jahan welcome message bhejna hai")
+@app_commands.describe(channel="Channel where welcome messages should be sent")
 async def setwelcome(interaction: discord.Interaction, channel: discord.TextChannel):
     if not await admin_only(interaction):
         return
@@ -137,7 +137,7 @@ async def setwelcome(interaction: discord.Interaction, channel: discord.TextChan
             ("welcome_channel_id", str(channel.id))
         )
     await interaction.response.send_message(
-        f"✅ Welcome channel set ho gaya: {channel.mention}\nAb naye members ko automatic welcome milega.",
+        f"✅ Welcome channel set to {channel.mention}.\nNew members will now receive an automatic welcome message.",
         ephemeral=True
     )
 
@@ -152,15 +152,15 @@ async def disablewelcome(interaction: discord.Interaction):
             ("welcome_channel_id",)
         )
     await interaction.response.send_message(
-        "🔕 Automatic welcome messages OFF ho gaye.",
+        "🔕 Automatic welcome messages have been disabled.",
         ephemeral=True
     )
 
 
 @bot.tree.command(name="verify", description="Verify a new Ascends member and award recruiter points")
 @app_commands.describe(
-    member="Naya Discord member",
-    recruiter="Jisne member recruit kiya",
+    member="New Discord member",
+    recruiter="Member who recruited this user",
     ign="In-game name",
     accounttype="Account type",
     app_type="Game / app"
@@ -188,13 +188,13 @@ async def verify(
     if not await admin_only(interaction):
         return
     if member.bot:
-        await interaction.response.send_message("❌ Bots ko verify nahi kar sakte.", ephemeral=True)
+        await interaction.response.send_message("❌ Bots cannot be verified.", ephemeral=True)
         return
     if member.id == recruiter.id:
-        await interaction.response.send_message("❌ Member aur recruiter same nahi ho sakte.", ephemeral=True)
+        await interaction.response.send_message("❌ The member and recruiter cannot be the same person.", ephemeral=True)
         return
     if len(ign.strip()) < 1 or len(ign) > 32:
-        await interaction.response.send_message("❌ IGN 1–32 characters ka hona chahiye.", ephemeral=True)
+        await interaction.response.send_message("❌ IGN must be between 1 and 32 characters.", ephemeral=True)
         return
 
     now = datetime.now(timezone.utc).isoformat()
@@ -204,7 +204,7 @@ async def verify(
         ).fetchone()
         if existing:
             await interaction.response.send_message(
-                f"⚠️ {member.mention} pehle hi verify ho chuka hai. Duplicate points nahi diye gaye.",
+                f"⚠️ {member.mention} has already been verified. No duplicate points were awarded.",
                 ephemeral=True
             )
             return
@@ -282,7 +282,7 @@ async def leaderboard(interaction: discord.Interaction):
             "FROM recruiter_points ORDER BY points DESC, recruits DESC LIMIT 10"
         ).fetchall()
     if not rows:
-        await interaction.response.send_message("Abhi leaderboard khaali hai. Pehla recruit verify karo! 🔥")
+        await interaction.response.send_message("The leaderboard is empty. Verify the first recruit to get started! 🔥")
         return
     lines = []
     for index, row in enumerate(rows, start=1):
