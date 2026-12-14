@@ -228,6 +228,17 @@ async def verify(
                 recruits=recruiter_points.recruits + 1
         """, (recruiter.id, str(recruiter), POINTS_PER_RECRUIT))
 
+    # Set the verified member's server nickname to AS X <IGN>.
+    desired_nickname = f"AS X {ign.strip()}"[:32]
+    nickname_updated = False
+    try:
+        await member.edit(nick=desired_nickname, reason=f"Verified by {interaction.user}")
+        nickname_updated = True
+    except discord.Forbidden:
+        log.warning("Missing permission to change nickname for member %s", member.id)
+    except discord.HTTPException:
+        log.exception("Failed to change nickname for member %s", member.id)
+
     embed = discord.Embed(title="✅ Member Verified", color=discord.Color.dark_red())
     embed.add_field(name="Member", value=member.mention, inline=True)
     embed.add_field(name="Recruiter", value=recruiter.mention, inline=True)
@@ -235,6 +246,11 @@ async def verify(
     embed.add_field(name="Account type", value=accounttype.value, inline=True)
     embed.add_field(name="Game / App", value=app_type.value, inline=True)
     embed.add_field(name="Recruiter reward", value=f"+{POINTS_PER_RECRUIT} points", inline=True)
+    embed.add_field(
+        name="Server Nickname",
+        value=f"AS X {ign.strip()}" if nickname_updated else "Could not update (check bot permissions)",
+        inline=False
+    )
     embed.set_footer(text=f"Verified by {interaction.user}")
     await interaction.response.send_message(embed=embed)
 
