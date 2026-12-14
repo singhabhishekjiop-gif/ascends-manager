@@ -87,6 +87,9 @@ async def admin_only(interaction: discord.Interaction) -> bool:
 async def on_ready():
     init_db()
     try:
+        if not getattr(bot, "_panel_extension_loaded", False):
+            await bot.load_extension("panel")
+            bot._panel_extension_loaded = True
         if GUILD_ID:
             guild = discord.Object(id=GUILD_ID)
             bot.tree.copy_global_to(guild=guild)
@@ -350,11 +353,13 @@ YTDL_SEARCH_OPTIONS = {
     "quiet": True, "no_warnings": True, "skip_download": True,
     "extract_flat": "in_playlist", "default_search": "ytsearch10", "noplaylist": True,
     "remote_components": ["ejs:github"],
+    "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
 }
 YTDL_STREAM_OPTIONS = {
     "quiet": True, "no_warnings": True, "format": "bestaudio/best",
     "noplaylist": True, "skip_download": True,
     "remote_components": ["ejs:github"],
+    "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
 }
 FFMPEG_OPTIONS = {
     "before_options": "-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5",
@@ -454,7 +459,7 @@ async def music_play(ctx: commands.Context, *, song: str):
     except Exception as exc:
         log.exception("Music search/play failed")
         detail = str(exc).replace("\n", " ")[:700]
-        await status.edit(content=f"❌ Could not play that song: {type(exc).__name__}.\n{detail}\nCheck the console for the full error. FFmpeg is only one possible cause.")
+        await status.edit(content=f"❌ YouTube se audio extract nahi ho paya: {type(exc).__name__}.\n{detail}\nHosting console ka full traceback check karo; ye FFmpeg ke alawa yt-dlp/YouTube challenge bhi ho sakta hai.")
 
 @bot.command(name="pause")
 async def music_pause(ctx):
