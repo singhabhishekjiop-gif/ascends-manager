@@ -1,5 +1,6 @@
 import os
 import re
+import difflib
 import asyncio
 import sqlite3
 import logging
@@ -10,7 +11,6 @@ from discord import app_commands
 from discord.ext import commands
 from dotenv import load_dotenv
 import yt_dlp
-from rapidfuzz import fuzz
 
 load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
@@ -347,7 +347,10 @@ def search_music_sync(query: str):
     entries = data.get("entries") or []
     if not entries:
         return None
-    best = max(entries, key=lambda item: fuzz.WRatio(query, item.get("title", "")))
+    def similarity(item):
+        title = item.get("title", "")
+        return difflib.SequenceMatcher(None, query.casefold(), title.casefold()).ratio()
+    best = max(entries, key=similarity)
     video_url = best.get("webpage_url")
     if not video_url:
         video_id = best.get("id") or best.get("url")
