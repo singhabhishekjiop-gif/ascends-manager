@@ -338,10 +338,12 @@ async def leaderboard(interaction: discord.Interaction):
 YTDL_SEARCH_OPTIONS = {
     "quiet": True, "no_warnings": True, "skip_download": True,
     "extract_flat": "in_playlist", "default_search": "ytsearch10", "noplaylist": True,
+    "remote_components": ["ejs:github"],
 }
 YTDL_STREAM_OPTIONS = {
     "quiet": True, "no_warnings": True, "format": "bestaudio/best",
     "noplaylist": True, "skip_download": True,
+    "remote_components": ["ejs:github"],
 }
 FFMPEG_OPTIONS = {
     "before_options": "-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5",
@@ -440,7 +442,8 @@ async def music_play(ctx: commands.Context, *, song: str):
             await start_next_track(ctx.guild.id)
     except Exception as exc:
         log.exception("Music search/play failed")
-        await status.edit(content=f"❌ Could not play that song: {type(exc).__name__}. Check FFmpeg setup and try again.")
+        detail = str(exc).replace("\\n", " ")[:700]
+        await status.edit(content=f"❌ Could not play that song: {type(exc).__name__}.\\n{detail}\\nCheck the console for the full error. FFmpeg is only one possible cause.")
 
 @bot.command(name="pause")
 async def music_pause(ctx):
