@@ -49,6 +49,10 @@ def init_db():
                 points_awarded INTEGER NOT NULL
             )
         """)
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(verifications)").fetchall()}
+        if "player_type" not in columns:
+            conn.execute("ALTER TABLE verifications ADD COLUMN player_type TEXT NOT NULL DEFAULT 'PvPer'")
+
         conn.execute("""
             CREATE TABLE IF NOT EXISTS recruiter_points (
                 recruiter_id INTEGER PRIMARY KEY,
@@ -168,7 +172,8 @@ async def disablewelcome(interaction: discord.Interaction):
     recruiter="Member who recruited this user",
     ign="In-game name",
     accounttype="Account type",
-    app_type="Game / app"
+    app_type="Game / app",
+    player_type="Player type"
 )
 @app_commands.choices(
     accounttype=[
@@ -192,6 +197,10 @@ async def disablewelcome(interaction: discord.Interaction):
         app_commands.Choice(name="Clash Royale", value="Clash Royale"),
         app_commands.Choice(name="Among Us", value="Among Us"),
         app_commands.Choice(name="Other", value="Other")
+    ],
+    player_type=[
+        app_commands.Choice(name="PvPer", value="PvPer"),
+        app_commands.Choice(name="Grinder", value="Grinder")
     ]
 )
 async def verify(
@@ -200,7 +209,8 @@ async def verify(
     recruiter: discord.Member,
     ign: str,
     accounttype: app_commands.Choice[str],
-    app_type: app_commands.Choice[str]
+    app_type: app_commands.Choice[str],
+    player_type: app_commands.Choice[str]
 ):
     if not await admin_only(interaction):
         return
@@ -231,11 +241,11 @@ async def verify(
         conn.execute("""
             INSERT INTO verifications
             (member_id, member_name, recruiter_id, recruiter_name, ign, accounttype,
-             app_type, verified_by, verified_at, points_awarded)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             app_type, player_type, verified_by, verified_at, points_awarded)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             member.id, str(member), recruiter.id, str(recruiter), ign.strip(),
-            accounttype.value, app_type.value, interaction.user.id, now,
+            accounttype.value, app_type.value, player_type.value, interaction.user.id, now,
             POINTS_PER_RECRUIT
         ))
         conn.execute("""
@@ -264,6 +274,7 @@ async def verify(
     embed.add_field(name="IGN", value=discord.utils.escape_markdown(ign.strip()), inline=True)
     embed.add_field(name="Account type", value=accounttype.value, inline=True)
     embed.add_field(name="Game / App", value=app_type.value, inline=True)
+    embed.add_field(name="Player Type", value=player_type.value, inline=True)
     embed.add_field(name="Recruiter reward", value=f"+{POINTS_PER_RECRUIT} points", inline=True)
     embed.add_field(
         name="Server Nickname",
