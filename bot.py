@@ -109,9 +109,9 @@ async def on_member_join(member: discord.Member):
     embed = discord.Embed(
         title="🔥 Welcome to ASCENDS!",
         description=(
-            f"Yo {member.mention}, welcome to the family! ❤️\n\n"
-            "🎮 Yahan gamers milenge, squads banengi aur full masti hogi.\n"
-            "📜 Server rules check karo aur community ke saath connect ho jao!\n\n"
+            f"Welcome to the family, {member.mention}! ❤️\n\n"
+            "🎮 Find teammates, build squads, and enjoy the community.\n"
+            "📜 Read the server rules and connect with other gamers!\n\n"
             f"**You are member #{member.guild.member_count}.**"
         ),
         color=discord.Color.dark_red()
@@ -167,8 +167,8 @@ async def disablewelcome(interaction: discord.Interaction):
 )
 @app_commands.choices(
     accounttype=[
-        app_commands.Choice(name="Main", value="Main"),
-        app_commands.Choice(name="Guest", value="Guest"),
+        app_commands.Choice(name="Premium", value="Premium"),
+        app_commands.Choice(name="Cracker", value="Cracker"),
         app_commands.Choice(name="Other", value="Other")
     ],
     app_type=[
