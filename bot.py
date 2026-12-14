@@ -349,6 +349,9 @@ async def leaderboard(interaction: discord.Interaction):
 
 
 # ---------------- MUSIC SYSTEM ----------------
+# Optional YouTube cookies: upload a Netscape-format cookies file to the host
+# (never commit it to GitHub) and set YOUTUBE_COOKIES_FILE to its full path.
+YOUTUBE_COOKIES_FILE = os.getenv("YOUTUBE_COOKIES_FILE", "").strip()
 YTDL_SEARCH_OPTIONS = {
     "quiet": True, "no_warnings": True, "skip_download": True,
     "extract_flat": "in_playlist", "default_search": "ytsearch10", "noplaylist": True,
@@ -361,6 +364,14 @@ YTDL_STREAM_OPTIONS = {
     "remote_components": ["ejs:github"],
     "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
 }
+
+if YOUTUBE_COOKIES_FILE:
+    if os.path.isfile(YOUTUBE_COOKIES_FILE):
+        YTDL_SEARCH_OPTIONS["cookiefile"] = YOUTUBE_COOKIES_FILE
+        YTDL_STREAM_OPTIONS["cookiefile"] = YOUTUBE_COOKIES_FILE
+        log.info("YouTube cookies file configured.")
+    else:
+        log.warning("YOUTUBE_COOKIES_FILE is set but the file does not exist: %s", YOUTUBE_COOKIES_FILE)
 FFMPEG_OPTIONS = {
     "before_options": "-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5",
     "options": "-vn",
