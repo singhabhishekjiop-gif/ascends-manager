@@ -1,4 +1,6 @@
 import os
+import re
+import asyncio
 import sqlite3
 import logging
 from datetime import datetime, timezone
@@ -7,6 +9,8 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 from dotenv import load_dotenv
+import yt_dlp
+from rapidfuzz import fuzz
 
 load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
@@ -19,7 +23,8 @@ log = logging.getLogger("ascends-manager")
 
 intents = discord.Intents.default()
 intents.members = True  # Enable Server Members Intent in the Discord Developer Portal.
-bot = commands.Bot(command_prefix="!", intents=intents)
+intents.message_content = True  # Enable Message Content Intent to use :play prefix commands.
+bot = commands.Bot(command_prefix=commands.when_mentioned_or("!", ":"), intents=intents)
 
 
 def connect_db():
@@ -312,6 +317,174 @@ async def leaderboard(interaction: discord.Interaction):
         color=discord.Color.dark_red()
     )
     await interaction.response.send_message(embed=embed)
+
+
+
+# ---------------- MUSIC SYSTEM ----------------
+YTDL_SEARCH_OPTIONS = {
+    "quiet": True, "no_warnings": True, "skip_download": True,
+    "extract_flat": "in_playlist", "default_search": "ytsearch5", "noplaylist": True,
+}
+YTDL_STREAM_OPTIONS = {
+    "quiet": True, "no_warnings": True, "format": "bestaudio/best",
+    "noplaylist": True, "skip_download": True,
+}
+FFMPEG_OPTIONS = {
+    "before_options": "-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5",
+    "options": "-vn",
+}
+music_queues = {}
+music_titles = {}
+
+def clean_query(value: str) -> str:
+    return re.sub(r"\s+", " ", value).strip()
+
+def search_music_sync(query: str):
+    with yt_dlp.YoutubeDL(YTDL_SEARCH_OPTIONS) as ydl:
+        data = ydl.extract_info(f"ytsearch5:{query}", download=False)
+    entries = data.get("entries") or []
+    if not entries:
+        return None
+    best = max(entries, key=lambda item: fuzz.WRatio(query, item.get("title", "")))
+    return {"title": best.get("title") or "Unknown title",
+            "webpage_url": best.get("webpage_url") or best.get("url")}
+
+def stream_info_sync(webpage_url: str):
+    with yt_dlp.YoutubeDL(YTDL_STREAM_OPTIONS) as ydl:
+        data = ydl.extract_info(webpage_url, download=False)
+    return {"title": data.get("title") or "Unknown title",
+            "stream_url": data["url"],
+            "webpage_url": data.get("webpage_url") or webpage_url}
+
+async def start_next_track(guild_id: int):
+    queue = music_queues.get(guild_id, [])
+    guild = bot.get_guild(guild_id)
+    if not queue or guild is None:
+        return
+    voice = guild.voice_client
+    if voice is None or not voice.is_connected():
+        music_queues.pop(guild_id, None)
+        return
+    track = queue.pop(0)
+    try:
+        source = discord.FFmpegPCMAudio(track["stream_url"], **FFMPEG_OPTIONS)
+        source = discord.PCMVolumeTransformer(source, volume=0.5)
+        def after_play(error):
+            if error:
+                log.error("Music playback error: %s", error)
+            asyncio.run_coroutine_threadsafe(start_next_track(guild_id), bot.loop)
+        voice.play(source, after=after_play)
+        music_titles[guild_id] = track["title"]
+        text_channel = bot.get_channel(track["text_channel_id"])
+        if text_channel:
+            await text_channel.send(f"🎶 **Now playing:** {track['title']}")
+    except Exception:
+        log.exception("Could not start music track")
+        await start_next_track(guild_id)
+
+@bot.command(name="play")
+async def music_play(ctx: commands.Context, *, song: str):
+    if not ctx.guild:
+        return await ctx.reply("❌ Music commands can only be used in a server.")
+    if not ctx.author.voice or not ctx.author.voice.channel:
+        return await ctx.reply("❌ Join a voice channel first.")
+    query = clean_query(song)
+    if not query:
+        return await ctx.reply("❌ Enter a song name. Example: :play Believer")
+    status = await ctx.reply(f"🔎 Searching for **{query}**...")
+    try:
+        result = await asyncio.to_thread(search_music_sync, query)
+        if not result or not result.get("webpage_url"):
+            return await status.edit(content="❌ No matching song found. Try another search.")
+        track = await asyncio.to_thread(stream_info_sync, result["webpage_url"])
+        track["text_channel_id"] = ctx.channel.id
+        voice = ctx.guild.voice_client
+        if voice and voice.is_connected():
+            if voice.channel != ctx.author.voice.channel:
+                return await status.edit(content="❌ I am already playing in another voice channel.")
+        else:
+            try:
+                voice = await ctx.author.voice.channel.connect()
+            except discord.Forbidden:
+                return await status.edit(content="❌ I need Connect and Speak permissions in that voice channel.")
+        queue = music_queues.setdefault(ctx.guild.id, [])
+        if voice.is_playing() or voice.is_paused():
+            queue.append(track)
+            await status.edit(content=f"➕ Added to queue: **{track['title']}** (position {len(queue)})")
+        else:
+            queue.insert(0, track)
+            await status.delete()
+            await start_next_track(ctx.guild.id)
+    except Exception as exc:
+        log.exception("Music search/play failed")
+        await status.edit(content=f"❌ Could not play that song: {type(exc).__name__}. Check FFmpeg setup and try again.")
+
+@bot.command(name="pause")
+async def music_pause(ctx):
+    voice = ctx.guild.voice_client if ctx.guild else None
+    if voice and voice.is_playing():
+        voice.pause()
+        await ctx.reply("⏸️ Playback paused.")
+    else:
+        await ctx.reply("❌ Nothing is playing.")
+
+@bot.command(name="resume")
+async def music_resume(ctx):
+    voice = ctx.guild.voice_client if ctx.guild else None
+    if voice and voice.is_paused():
+        voice.resume()
+        await ctx.reply("▶️ Playback resumed.")
+    else:
+        await ctx.reply("❌ Playback is not paused.")
+
+@bot.command(name="skip")
+async def music_skip(ctx):
+    voice = ctx.guild.voice_client if ctx.guild else None
+    if voice and (voice.is_playing() or voice.is_paused()):
+        voice.stop()
+        await ctx.reply("⏭️ Skipped the current song.")
+    else:
+        await ctx.reply("❌ Nothing is playing.")
+
+@bot.command(name="stop")
+async def music_stop(ctx):
+    voice = ctx.guild.voice_client if ctx.guild else None
+    if voice:
+        music_queues.pop(ctx.guild.id, None)
+        music_titles.pop(ctx.guild.id, None)
+        voice.stop()
+        await voice.disconnect()
+        await ctx.reply("⏹️ Playback stopped and I left the voice channel.")
+    else:
+        await ctx.reply("❌ I am not in a voice channel.")
+
+@bot.command(name="leave")
+async def music_leave(ctx):
+    await music_stop(ctx)
+
+@bot.command(name="queue")
+async def music_queue(ctx):
+    queue = music_queues.get(ctx.guild.id, []) if ctx.guild else []
+    current = music_titles.get(ctx.guild.id)
+    lines = [f"**Now playing:** {current}"] if current else []
+    lines.extend(f"**{i}.** {item['title']}" for i, item in enumerate(queue[:10], start=1))
+    await ctx.reply("\n".join(lines) if lines else "The music queue is empty.")
+
+@bot.command(name="nowplaying", aliases=["np"])
+async def music_nowplaying(ctx):
+    current = music_titles.get(ctx.guild.id) if ctx.guild else None
+    await ctx.reply(f"🎶 **Now playing:** {current}" if current else "❌ Nothing is playing.")
+
+@bot.event
+async def on_command_error(ctx, error):
+    if isinstance(error, commands.MissingRequiredArgument):
+        await ctx.reply("❌ Please provide a song name. Example: :play Believer")
+    elif isinstance(error, commands.CommandNotFound):
+        return
+    else:
+        log.error("Command error: %s", error)
+        await ctx.reply("❌ Something went wrong while running that command.")
+# -------------- END MUSIC SYSTEM --------------
 
 
 if not TOKEN:
