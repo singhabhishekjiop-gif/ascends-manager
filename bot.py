@@ -192,14 +192,16 @@ async def verify(
 ):
     if not await admin_only(interaction):
         return
+    # Acknowledge immediately so Discord does not time out while DB/nickname work runs.
+    await interaction.response.defer()
     if member.bot:
-        await interaction.response.send_message("❌ Bots cannot be verified.", ephemeral=True)
+        await interaction.followup.send("❌ Bots cannot be verified.", ephemeral=True)
         return
     if member.id == recruiter.id:
-        await interaction.response.send_message("❌ The member and recruiter cannot be the same person.", ephemeral=True)
+        await interaction.followup.send("❌ The member and recruiter cannot be the same person.", ephemeral=True)
         return
     if len(ign.strip()) < 1 or len(ign) > 32:
-        await interaction.response.send_message("❌ IGN must be between 1 and 32 characters.", ephemeral=True)
+        await interaction.followup.send("❌ IGN must be between 1 and 32 characters.", ephemeral=True)
         return
 
     now = datetime.now(timezone.utc).isoformat()
@@ -208,7 +210,7 @@ async def verify(
             "SELECT member_id FROM verifications WHERE member_id = ?", (member.id,)
         ).fetchone()
         if existing:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 f"⚠️ {member.mention} has already been verified. No duplicate points were awarded.",
                 ephemeral=True
             )
@@ -257,7 +259,7 @@ async def verify(
         inline=False
     )
     embed.set_footer(text=f"Verified by {interaction.user}")
-    await interaction.response.send_message(embed=embed)
+    await interaction.followup.send(embed=embed)
 
 
 @bot.tree.command(name="points", description="Check a recruiter's points")
