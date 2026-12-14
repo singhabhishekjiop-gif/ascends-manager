@@ -248,7 +248,7 @@ async def verify(
         """, (recruiter.id, str(recruiter), POINTS_PER_RECRUIT))
 
     # Set the verified member's server nickname to AS X <IGN>.
-    desired_nickname = f"AS X {ign.strip()}"[:32]
+    desired_nickname = f"AS x {ign.strip()}"[:32]
     nickname_updated = False
     try:
         await member.edit(nick=desired_nickname, reason=f"Verified by {interaction.user}")
@@ -267,7 +267,7 @@ async def verify(
     embed.add_field(name="Recruiter reward", value=f"+{POINTS_PER_RECRUIT} points", inline=True)
     embed.add_field(
         name="Server Nickname",
-        value=f"AS X {ign.strip()}" if nickname_updated else "Could not update (check bot permissions)",
+        value=f"AS x {ign.strip()}" if nickname_updated else "Could not update (check bot permissions)",
         inline=False
     )
     embed.set_footer(text=f"Verified by {interaction.user}")
